@@ -128,9 +128,9 @@ void loop(){
 
 
     // Calibrate the GyroX, Y, Z values to account for error
-    if(Gyro_OK = false){}
+    readGyro();
+    if(Gyro_OK == false){}
     else{
-        readGyro();
         gyroX -= gyroErrorX;
         gyroY -= gyroErrorY;
         gyroZ -= gyroErrorZ;

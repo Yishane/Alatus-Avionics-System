@@ -1,7 +1,9 @@
-void Read_IMU(){
-        currentTime = micros();
+
+```cpp
+void readIMU(){
+    currentTime = micros();
     if(currentTime - previousTime < SAMPLE_PERIOD_US){
-        return; // Restart void loop repeatedly until we reach 1ms (1000 microseconds)
+        return; // Restart void loop repeatedly until we reach 2ms (2000 microseconds)
     }
 
     dt = (currentTime - previousTime) / 1000000.0; //time between samples, dt.
@@ -10,9 +12,12 @@ void Read_IMU(){
 
     // Calibrate the GyroX, Y, Z values to account for error
     readGyro();
-    gyroX -= gyroErrorX;
-    gyroY -= gyroErrorY;
-    gyroZ -= gyroErrorZ;
+    if(Gyro_OK == false){}
+    else{
+        gyroX -= gyroErrorX;
+        gyroY -= gyroErrorY;
+        gyroZ -= gyroErrorZ;
+    }
 
     // Calculate the angles that the accelerometer gives us
     calculateAccel();
@@ -36,8 +41,8 @@ void Read_IMU(){
     roll = ((comp_filter) * (roll + (gyroX + prevGyroX) * (dt / float(2))))
          + (1.00 - comp_filter) * accelAngleX;
     
-    pitch = ((0.96) * (pitch + (gyroY + prevGyroY) * (dt / float(2))))
-          + (0.04) * accelAngleY;
+    pitch = ((comp_filter) * (pitch + (gyroY + prevGyroY) * (dt / float(2))))
+          + (1.00-comp_filter) * accelAngleY;
 
     yaw += (dt / float(2)) * (prevGyroZ + gyroZ);
 
@@ -62,5 +67,6 @@ void Read_IMU(){
          */
 
     }
-        
 }
+
+```

@@ -1,10 +1,14 @@
+``` cpp 
+
 void calculateAccel(){
 
     readAccel();
-
-    accelX -= accelErrorX;
-    accelY -= accelErrorY;
-    accelZ -= accelErrorZ;
+    if(Accel_OK == false){}
+    else{
+        accelX -= accelErrorX;
+        accelY -= accelErrorY;
+        accelZ -= accelErrorZ;
+    }
 
 
     /* Why pitch has a minus sign but roll doesn't:
@@ -30,3 +34,5 @@ void calculateAccel(){
     accelAngleY = -atan2(accelX, sqrt(square(accelZ) + square(accelY))) * 180 / PI;
 
 }
+
+```
