@@ -47,7 +47,7 @@ void setup(){
     Serial.begin (115200);
 
     /* Start the I2C with the Arduino as the master, set the clock to 400kHz so we can read from the
-     * MPU 400 times faster
+     * MPU 4 times faster
      */
     Wire.begin();
     Wire.setClock(400000);
@@ -57,6 +57,7 @@ void setup(){
     Wire.write(0x6B);
     Wire.write(0X00);
     Wire.endTransmission(true);
+    delay(100);
 
 
     Wire.beginTransmission(MPU);
@@ -113,7 +114,7 @@ void loop(){
 
     currentTime = micros();
     if(currentTime - previousTime < SAMPLE_PERIOD_US){
-        return; // Restart void loop repeatedly until we reach 1ms (1000 microseconds)
+        return; // Restart void loop repeatedly until we reach 2ms (2000 microseconds)
     }
 
     dt = (currentTime - previousTime) / 1000000.0; //time between samples, dt.
@@ -148,8 +149,8 @@ void loop(){
     roll = ((comp_filter) * (roll + (gyroX + prevGyroX) * (dt / float(2))))
          + (1.00 - comp_filter) * accelAngleX;
     
-    pitch = ((0.96) * (pitch + (gyroY + prevGyroY) * (dt / float(2))))
-          + (0.04) * accelAngleY;
+    pitch = ((comp_filter) * (pitch + (gyroY + prevGyroY) * (dt / float(2))))
+          + (1.00-comp_filter) * accelAngleY;
 
     yaw += (dt / float(2)) * (prevGyroZ + gyroZ);
 
@@ -197,11 +198,18 @@ void readAccel(){
 }
 
 void readGyro(){
+    int failedReads = 0;
     Wire.beginTransmission(MPU);
     Wire.write(0x43);
     Wire.endTransmission(false);
 
-    Wire.requestFrom(MPU, 6, true);
+    if(Wire.requestFrom(MPU, 6, true) != 6){
+        
+        failedReads++;
+        return;
+        
+    }
+    else{
 
     int16_t gyro_rawX = Wire.read() << 8 | Wire.read();
     int16_t gyro_rawY = Wire.read() << 8 | Wire.read();
@@ -210,6 +218,8 @@ void readGyro(){
     gyroX = gyro_rawX / GYRO_SENSITIVITY;
     gyroY = gyro_rawY / GYRO_SENSITIVITY;
     gyroZ = gyro_rawZ / GYRO_SENSITIVITY;
+    }
+
 }
 
 void calculate_IMU_ERROR(){
@@ -249,6 +259,8 @@ void calculate_IMU_ERROR(){
     gyroErrorX /= CALIBRATION_STEPS;
     gyroErrorY /= CALIBRATION_STEPS;
     gyroErrorZ /= CALIBRATION_STEPS;
+
+    delay(2); // Wait 2ms before taking another sample (same as dt)
 
 }
 

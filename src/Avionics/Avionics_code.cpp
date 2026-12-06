@@ -62,6 +62,7 @@ void readGyro();
 void calculate_IMU_ERROR();
 void calculateAccel();
 void Read_IMU();
+void read_Radio();
 
 void setup(){
     // Set up the serial monitor
