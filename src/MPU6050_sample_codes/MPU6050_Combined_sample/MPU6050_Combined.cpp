@@ -14,6 +14,7 @@ const int CALIBRATION_STEPS = 200;
 const float ACCELEROMETER_SENSITIVITY = 4096; //LSB per g (section 4.17 on the datasheet under Accelerometer measurements)
 const float GYRO_SENSITIVITY = 16.4; // LSB per degree/second at +/- 2000 degrees/second (datasheet register 27)
 
+
 // SAMPLE_PERIOD_US is the amount of time (in us) between each sample, initially set it to
 // 1000, but then update it depending on what dt prints when you run it.
 const unsigned long SAMPLE_PERIOD_US = 2000;  
@@ -36,6 +37,11 @@ unsigned long currentTime, previousTime; // Timestamps in microseconds
 unsigned long lastPrintTime; // Timestamp of last Serial print in milliseconds
 int c = 0; // Sample counter for calculate_IMU_error()
 
+// Set up a fail safe, if we've failed to read the MPU a certain amount of times, we turn off the plane
+bool Gyro_OK = true;
+bool Accel_OK = true;
+int failedReads = 0;
+
 
 void readAccel();
 void readGyro();
@@ -52,10 +58,10 @@ void setup(){
     Wire.begin();
     Wire.setClock(400000);
 
-    // Set the MPU to wake mode, 8MHz oscillator (the clock)
+    // Set the MPU to wake mode, lock the clock to the Gyroscope's oscillator
     Wire.beginTransmission(MPU);
     Wire.write(0x6B);
-    Wire.write(0X00);
+    Wire.write(0X01);
     Wire.endTransmission(true);
     delay(100);
 
@@ -122,10 +128,13 @@ void loop(){
 
 
     // Calibrate the GyroX, Y, Z values to account for error
-    readGyro();
-    gyroX -= gyroErrorX;
-    gyroY -= gyroErrorY;
-    gyroZ -= gyroErrorZ;
+    if(Gyro_OK = false){}
+    else{
+        readGyro();
+        gyroX -= gyroErrorX;
+        gyroY -= gyroErrorY;
+        gyroZ -= gyroErrorZ;
+    }
 
     // Calculate the angles that the accelerometer gives us
     calculateAccel();
@@ -185,8 +194,15 @@ void readAccel(){
     Wire.write(0x3B);
     Wire.endTransmission(false);
 
-    Wire.requestFrom(MPU, 6, true);
+    if(Wire.requestFrom(MPU, 6, true)!= 6){
 
+        failedReads++;
+        Accel_OK = false;
+        return;
+
+    }
+
+    else{
     int16_t accel_rawX = Wire.read() << 8 | Wire.read();
     int16_t accel_rawY = Wire.read() << 8 | Wire.read();
     int16_t accel_rawZ = Wire.read() << 8 | Wire.read();
@@ -195,10 +211,13 @@ void readAccel(){
     accelY = accel_rawY / ACCELEROMETER_SENSITIVITY;
     accelZ = accel_rawZ / ACCELEROMETER_SENSITIVITY;
 
+    Accel_OK = true;
+    }
+
+
 }
 
 void readGyro(){
-    int failedReads = 0;
     Wire.beginTransmission(MPU);
     Wire.write(0x43);
     Wire.endTransmission(false);
@@ -206,7 +225,7 @@ void readGyro(){
     if(Wire.requestFrom(MPU, 6, true) != 6){
         
         failedReads++;
-        return;
+        Gyro_OK = false;
         
     }
     else{
@@ -218,6 +237,8 @@ void readGyro(){
     gyroX = gyro_rawX / GYRO_SENSITIVITY;
     gyroY = gyro_rawY / GYRO_SENSITIVITY;
     gyroZ = gyro_rawZ / GYRO_SENSITIVITY;
+
+    Gyro_OK = true;
     }
 
 }
@@ -239,6 +260,8 @@ void calculate_IMU_ERROR(){
         accelErrorY += accelY;
         accelErrorZ += accelZ;
 
+        delay(2); // Wait 2ms before taking another sample (same as dt)
+
     }
 
     // Callibrate the gyroscope
@@ -248,6 +271,8 @@ void calculate_IMU_ERROR(){
         gyroErrorX += gyroX;
         gyroErrorY += gyroY;
         gyroErrorZ += gyroZ;
+
+        delay(2); // Wait 2ms before taking another sample (same as dt)
         
     }
 
@@ -260,17 +285,17 @@ void calculate_IMU_ERROR(){
     gyroErrorY /= CALIBRATION_STEPS;
     gyroErrorZ /= CALIBRATION_STEPS;
 
-    delay(2); // Wait 2ms before taking another sample (same as dt)
-
 }
 
 void calculateAccel(){
 
     readAccel();
-
-    accelX -= accelErrorX;
-    accelY -= accelErrorY;
-    accelZ -= accelErrorZ;
+    if(Accel_OK == false){}
+    else{
+        accelX -= accelErrorX;
+        accelY -= accelErrorY;
+        accelZ -= accelErrorZ;
+    }
 
 
     /* Why pitch has a minus sign but roll doesn't:

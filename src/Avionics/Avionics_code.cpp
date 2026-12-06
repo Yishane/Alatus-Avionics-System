@@ -247,12 +247,20 @@ void Read_IMU(){
 
 
 void readAccel(){
+
+    int Accel_failedReads = 0;
     Wire.beginTransmission(MPU);
     Wire.write(0x3B);
     Wire.endTransmission(false);
 
-    Wire.requestFrom(MPU, 6, true);
+    if(Wire.requestFrom(MPU, 6, true)!= 6){
 
+        Accel_failedReads++;
+        return;
+
+    }
+
+    else{
     int16_t accel_rawX = Wire.read() << 8 | Wire.read();
     int16_t accel_rawY = Wire.read() << 8 | Wire.read();
     int16_t accel_rawZ = Wire.read() << 8 | Wire.read();
@@ -260,15 +268,24 @@ void readAccel(){
     accelX = accel_rawX / ACCELEROMETER_SENSITIVITY;
     accelY = accel_rawY / ACCELEROMETER_SENSITIVITY;
     accelZ = accel_rawZ / ACCELEROMETER_SENSITIVITY;
+    }
 
 }
 
 void readGyro(){
+
+    int Gyro_failedReads = 0;
     Wire.beginTransmission(MPU);
     Wire.write(0x43);
     Wire.endTransmission(false);
 
-    Wire.requestFrom(MPU, 6, true);
+    if(Wire.requestFrom(MPU, 6, true) != 6){
+        
+        Gyro_failedReads++;
+        return;
+        
+    }
+    else{
 
     int16_t gyro_rawX = Wire.read() << 8 | Wire.read();
     int16_t gyro_rawY = Wire.read() << 8 | Wire.read();
@@ -277,6 +294,8 @@ void readGyro(){
     gyroX = gyro_rawX / GYRO_SENSITIVITY;
     gyroY = gyro_rawY / GYRO_SENSITIVITY;
     gyroZ = gyro_rawZ / GYRO_SENSITIVITY;
+    }
+
 }
 
 void calculate_IMU_ERROR(){
