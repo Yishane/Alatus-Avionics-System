@@ -2,12 +2,6 @@
 #include <RF24.h>
 #include <Servo.h>
 
-
-const int rudder_pin = 3;
-const int left_aileron_pin = 4;
-const int right_aileron_pin = 5;
-const int elevator_pin = 6;
-
 RF24 radio(9, 10); // Pins 9 and 10, connected to CE and CSN, respectively
 const byte address[6] = "00001"; // Here we use a 6 byte bit, but we are only sending the first 5 bytes
                                  // When we use "00001", a string in C always has a hidden end marker (a null byte)
@@ -15,31 +9,10 @@ const byte address[6] = "00001"; // Here we use a 6 byte bit, but we are only se
 
 //Setting up servo names
 
-Servo left_aileron;  
-Servo right_aileron;
-Servo elevator;
-Servo rudder;
-
-
 
 void setup(){   
 
     Serial.begin(115200);
-
-    // Attach the names to their corresponding Servo pins
-    left_aileron.attach(left_aileron_pin);
-    right_aileron.attach(right_aileron_pin);
-    elevator.attach(elevator_pin);
-    rudder.attach(rudder_pin);
-
-
-    // Set all the Servos to 90 degrees, they need to be at 90 degrees when we install
-    // them onto the plane
-    left_aileron.write(90);
-    right_aileron.write(90);
-    elevator.write(90);
-    rudder.write(90);
-
 
     // Check if the radio "turns on", if it doesn't, print an error message
     if(radio.begin() == false){

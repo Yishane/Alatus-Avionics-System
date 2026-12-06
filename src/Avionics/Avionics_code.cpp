@@ -1,12 +1,28 @@
 #include <Arduino.h>
 #include <Wire.h>
+#include <RF24.h>
 #include <math.h>
+#include <Servo.h>
 
-/* For this program, we'll be taking combining the gyroscope code as well as the accelerometer
- * code. The gyroscope is fairly accurate, but in the long run, it will drift. So we will apply
- * a complementary filter. We will trust the gyro 96% and the accelerometer 4%. Basically, the 
- * accelerometer is there to keep the gyro in check.
- */
+// This is the full Avionics System for Alatus, designed by Yishane Kao.
+// https://github.com/Yishane/Alatus-Avionics-System.git
+
+const int rudder_pin = 3;
+const int left_aileron_pin = 4;
+const int right_aileron_pin = 5;
+const int elevator_pin = 6;
+
+RF24 radio(9, 10); // Pins 9 and 10, connected to CE and CSN, respectively
+const byte address[6] = "00001"; // Here we use a 6 byte bit, but we are only sending the first 5 bytes
+                                 // When we use "00001", a string in C always has a hidden end marker (a null byte)
+                                 // Alternatively, we could write:    const byte address[5] = {0,0,0,0,1};
+
+//Setting up servo names
+
+Servo left_aileron;  
+Servo right_aileron;
+Servo elevator;
+Servo rudder;
 
 
 const int MPU = 0x68; // The address for the MPU
@@ -14,8 +30,9 @@ const int CALIBRATION_STEPS = 200;
 const float ACCELEROMETER_SENSITIVITY = 4096; //LSB per g (section 4.17 on the datasheet under Accelerometer measurements)
 const float GYRO_SENSITIVITY = 16.4; // LSB per degree/second at +/- 2000 degrees/second (datasheet register 27)
 
-
-const unsigned long SAMPLE_PERIOD_US = 1000;  // the amount of time (in us) between each sample (1ms)
+// SAMPLE_PERIOD_US is the amount of time (in us) between each sample, initially set it to
+// 1000, but then update it depending on what dt prints when you run it.
+const unsigned long SAMPLE_PERIOD_US = 2000;  
 const unsigned long PRINT_PERIOD_MS = 20;     // the amount of time in ms between each print onto the monitor
 
 
@@ -36,14 +53,22 @@ unsigned long lastPrintTime; // Timestamp of last Serial print in milliseconds
 int c = 0; // Sample counter for calculate_IMU_error()
 
 
+
+// The following are functions that are written below loop(), we will be using all of these, to make it
+// Easier to navigate, I will put a copy of each function as a separate markdown file under "Functions used", these
+// functions won't be functional, they are there for you to read.
 void readAccel();
 void readGyro();
 void calculate_IMU_ERROR();
 void calculateAccel();
+void Read_IMU();
 
 void setup(){
     // Set up the serial monitor
     Serial.begin (115200);
+
+
+    // MPU Setup
 
     /* Start the I2C with the Arduino as the master, set the clock to 400kHz so we can read from the
      * MPU 400 times faster
@@ -106,11 +131,54 @@ void setup(){
     lastPrintTime = millis();
 
 
+
+
+    // nRF Set Up
+
+    // Attach the names to their corresponding Servo pins
+    left_aileron.attach(left_aileron_pin);
+    right_aileron.attach(right_aileron_pin);
+    elevator.attach(elevator_pin);
+    rudder.attach(rudder_pin);
+
+
+    // Set all the Servos to 90 degrees, they need to be at 90 degrees when we install
+    // them onto the plane
+    left_aileron.write(90);
+    right_aileron.write(90);
+    elevator.write(90);
+    rudder.write(90);
+
+
+    // Check if the radio "turns on", if it doesn't, print an error message
+    if(radio.begin() == false){
+
+        Serial.println("The radio could not be detected, please check your wiring and power.");
+        while(true){} // Here, we stop the program from continuing, true will always 
+                      // be true, so we we will never go to void loop unless the wiring or
+                      // power is fixed.
+    }
+
+    radio.setPALevel(RF24_PA_LOW);  // Sets the transmission power, starting with low for a bench test
+    radio.setDataRate(RF24_2MBPS);  // Sets the data rate, both radios much match.
+    radio.setChannel(0x2F); // This part is optional, we're setting the channel to 47 (0x2F in Hexadecimal), both radios much match
+   
+    // Set up the radio to start receiving
+    radio.openReadingPipe(1, address);  
+    radio.startListening(); // Sets the radio to Receiver mode
+
+
 }
 
 void loop(){  
 
-    currentTime = micros();
+    Read_IMU();
+
+
+}
+
+void Read_IMU(){
+        currentTime = micros();
     if(currentTime - previousTime < SAMPLE_PERIOD_US){
         return; // Restart void loop repeatedly until we reach 1ms (1000 microseconds)
     }
@@ -119,9 +187,7 @@ void loop(){
     previousTime = currentTime;
 
 
-    // Use the trapezoidal rule + the complementary filter to calculate the Angles
-    // the complementary uses 96% gyro, 4% accelerometer, since the accelerometer can't measure yaw,
-    // we can only apply the complementary filter for pitch and roll.
+    // Calibrate the GyroX, Y, Z values to account for error
     readGyro();
     gyroX -= gyroErrorX;
     gyroY -= gyroErrorY;
@@ -130,10 +196,24 @@ void loop(){
     // Calculate the angles that the accelerometer gives us
     calculateAccel();
 
-    // We need to account for the fact that the roll is the gyroscope corrected by the accelerometer,
-    // so we need to use the corrected roll rather than just the previous gyroscope angle.
-    roll = ((0.96) * (roll + (gyroX + prevGyroX) * (dt / float(2))))
-         + (0.04) * accelAngleX;
+    /* Use the trapezoidal rule + a complementary filter to calculate the Angles
+     *
+     *
+     * The complementary filter can be calculated using this formula:
+     * comp_filter = 0.5/(0.5 + dt); where the 1.00 - comp_filter is the value we multiply the 
+     * accelerometer by. Usually we use 0.96(Gyro) and 0.04(Accel), meaning we trust the Gyro 96%
+     * and the Accelerometer 4%, here we trust the gyro a lot more so the accelerometer doesn't
+     * pull our angle too often.
+     *
+     * We can only apply the complementary filter for pitch and roll.
+     * We need to account for the fact that the roll is the gyroscope corrected by the accelerometer,
+     * so we need to use the corrected roll rather than just the previous gyroscope angle.
+     */
+
+    float comp_filter = 0.5/(0.5 + dt);
+
+    roll = ((comp_filter) * (roll + (gyroX + prevGyroX) * (dt / float(2))))
+         + (1.00 - comp_filter) * accelAngleX;
     
     pitch = ((0.96) * (pitch + (gyroY + prevGyroY) * (dt / float(2))))
           + (0.04) * accelAngleY;
@@ -156,12 +236,12 @@ void loop(){
         Serial.print(pitch);
         Serial.print("   |Yaw: ");
         Serial.println(yaw);
-        Serial.print("dt: ");
-        Serial.println(dt);
+        /*Serial.print("dt: ");
+         *Serial.println(dt*1000000); use this to check for the sampling period
+         */
 
     }
         
-
 }
 
 
