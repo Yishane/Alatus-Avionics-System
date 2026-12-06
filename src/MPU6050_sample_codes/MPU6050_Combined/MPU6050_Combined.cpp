@@ -45,8 +45,11 @@ void setup(){
     // Set up the serial monitor
     Serial.begin (115200);
 
-    // Start the I2C with the Arduino as the master
+    /* Start the I2C with the Arduino as the master, set the clock to 400kHz so we can read from the
+     * MPU 400 times faster
+     */
     Wire.begin();
+    Wire.setClock(400000);
 
     // Set the MPU to wake mode, 8MHz oscillator (the clock)
     Wire.beginTransmission(MPU);
@@ -64,6 +67,14 @@ void setup(){
     Wire.write(0x1C); // Configure the Accelerometer
     Wire.write(0x10); //Setting the full scale range of the accelerometer to +/- 8g.
     Wire.endTransmission(true);
+
+    // Enable the LPF (Low Pass Filter) on the MPU, this will allow us to ignore noise from things like the 
+    // brushless motor or servos, etc.
+    Wire.beginTransmission(MPU);
+    Wire.write(0x1A); // Talk to the LPF (Low Pass Filter) register
+    Wire.write(0x03); // Use the configuration for 0x03, you can find the values on the register map.
+    Wire.endTransmission(true);
+
     
     // Run the calibration function
     calculate_IMU_ERROR();
@@ -94,9 +105,10 @@ void setup(){
     // millis(): returns the number of milliseconds since the Arduino started. Used for the 20 ms print timing.
     lastPrintTime = millis();
 
+
 }
 
-void loop(){
+void loop(){  
 
     currentTime = micros();
     if(currentTime - previousTime < SAMPLE_PERIOD_US){
@@ -133,6 +145,7 @@ void loop(){
     prevGyroZ = gyroZ;
 
 
+
     if(millis() - lastPrintTime >= PRINT_PERIOD_MS){
 
         lastPrintTime = millis();
@@ -143,7 +156,11 @@ void loop(){
         Serial.print(pitch);
         Serial.print("   |Yaw: ");
         Serial.println(yaw);
+        Serial.print("dt: ");
+        Serial.println(dt);
+
     }
+        
 
 }
 
