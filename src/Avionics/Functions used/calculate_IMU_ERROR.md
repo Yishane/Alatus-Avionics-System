@@ -1,4 +1,4 @@
-``` cpp 
+```cpp
 
 void calculate_IMU_ERROR(){
     accelErrorX = 0;
@@ -13,19 +13,37 @@ void calculate_IMU_ERROR(){
     for(c = 0; c < CALIBRATION_STEPS; c++){
         readAccel();
 
+        if(Accel_OK == false){
+            c--;
+        }
+
+        else{
         accelErrorX += accelX;
         accelErrorY += accelY;
         accelErrorZ += accelZ;
+
+        }
+
+        delay(2); // Wait 2ms before taking another sample (same as dt)
 
     }
 
     // Callibrate the gyroscope
         for(c = 0; c < CALIBRATION_STEPS; c++){
         readGyro();
+        if(Gyro_OK == false){
+            c--;
+        }
+
+        else{
 
         gyroErrorX += gyroX;
         gyroErrorY += gyroY;
         gyroErrorZ += gyroZ;
+
+        }
+
+        delay(2); // Wait 2ms before taking another sample (same as dt)
         
     }
 

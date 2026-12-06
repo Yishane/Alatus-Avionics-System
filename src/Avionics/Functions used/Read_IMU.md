@@ -1,6 +1,7 @@
-
 ```cpp
+
 void readIMU(){
+    
     currentTime = micros();
     if(currentTime - previousTime < SAMPLE_PERIOD_US){
         return; // Restart void loop repeatedly until we reach 2ms (2000 microseconds)
@@ -17,7 +18,7 @@ void readIMU(){
         gyroX -= gyroErrorX;
         gyroY -= gyroErrorY;
         gyroZ -= gyroErrorZ;
-    }
+    
 
     // Calculate the angles that the accelerometer gives us
     calculateAccel();
@@ -50,6 +51,8 @@ void readIMU(){
     prevGyroY = gyroY;
     prevGyroZ = gyroZ;
 
+    }
+
 
 
     if(millis() - lastPrintTime >= PRINT_PERIOD_MS){
@@ -68,5 +71,4 @@ void readIMU(){
 
     }
 }
-
 ```

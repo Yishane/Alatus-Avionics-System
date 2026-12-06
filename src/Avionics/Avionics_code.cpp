@@ -51,10 +51,45 @@ const int left_aileron_pin = 4;
 const int right_aileron_pin = 5;
 const int elevator_pin = 6;
 
+// Values received from the nRF packages
+// a struct is a box that holds several variables under one name
+// Syntax: struct Packet{ variables}; then to name your packet, you do:
+// cpp Packet packet_name;
+// Alternatively, you could do struct{variables}pkt;
+struct Packet{
+int16_t roll_angle = 90;
+int16_t pitch_angle = 90;
+int16_t throttle = 0;    
+};
+
+// name the packet pkt
+Packet pkt;
+
+
+//PID Variables
+//PID constants, these will need to be updated later on as we do testing.
+const float Kp_roll = 0.5;
+const float Ki_roll = 0.1;
+const float Kd_roll = 0.5;
+
+const float Kp_pitch = 0.5;
+const float Ki_pitch = 0.1;
+const float Kd_pitch = 0.5;
+
+//PID Variables
+float roll_et;              // et = error term
+float roll_reqAttitude;     // reqAttitude = requested Attitude
+float roll_response;        // this is the PID's response to the error
+
+
+
+
 RF24 radio(9, 10); // Pins 9 and 10, connected to CE and CSN, respectively
-const byte address[6] = "00001"; // Here we use a 6 byte bit, but we are only sending the first 5 bytes
+const byte address[6] = "00001"; // Here we use 6 bytes, but we are only sending the first 5 bytes
                                  // When we use "00001", a string in C always has a hidden end marker (a null byte)
                                  // Alternatively, we could write:    const byte address[5] = {0,0,0,0,1};
+
+                                 
 
 //Setting up servo names
 
@@ -177,8 +212,16 @@ void setup(){
 
 void loop(){  
 
-    readIMU();
+    currentTime = micros();
+    if(currentTime - previousTime < SAMPLE_PERIOD_US){
+        return; // Restart void loop repeatedly until we reach 2ms (2000 microseconds)
+    }
 
+    dt = (currentTime - previousTime) / 1000000.0; //time between samples, dt.
+    previousTime = currentTime;
+
+
+    readIMU();
         
 
 }
@@ -252,22 +295,27 @@ void calculate_IMU_ERROR(){
     for(c = 0; c < CALIBRATION_STEPS; c++){
         readAccel();
 
-        if(Accel_OK == false){}
+        if(Accel_OK == false){
+            c--;
+        }
 
         else{
         accelErrorX += accelX;
         accelErrorY += accelY;
         accelErrorZ += accelZ;
 
-        delay(2); // Wait 2ms before taking another sample (same as dt)
         }
+
+        delay(2); // Wait 2ms before taking another sample (same as dt)
 
     }
 
     // Callibrate the gyroscope
         for(c = 0; c < CALIBRATION_STEPS; c++){
         readGyro();
-        if(Gyro_OK == false){}
+        if(Gyro_OK == false){
+            c--;
+        }
 
         else{
 
@@ -275,8 +323,9 @@ void calculate_IMU_ERROR(){
         gyroErrorY += gyroY;
         gyroErrorZ += gyroZ;
 
-        delay(2); // Wait 2ms before taking another sample (same as dt)
         }
+
+        delay(2); // Wait 2ms before taking another sample (same as dt)
         
     }
 
@@ -326,17 +375,18 @@ void calculateAccel(){
 
 }
 
+void readRadio(){
 
-void readIMU(){
-    
-    currentTime = micros();
-    if(currentTime - previousTime < SAMPLE_PERIOD_US){
-        return; // Restart void loop repeatedly until we reach 2ms (2000 microseconds)
+    if(radio.available()){
+
+        radio.read(&pkt, sizeof(pkt));
+
     }
 
-    dt = (currentTime - previousTime) / 1000000.0; //time between samples, dt.
-    previousTime = currentTime;
 
+}
+
+void readIMU(){
 
     // Calibrate the GyroX, Y, Z values to account for error
     readGyro();

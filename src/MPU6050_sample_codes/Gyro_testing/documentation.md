@@ -262,7 +262,7 @@ So the math still runs every 1 ms, but we only print every 20 ms (50 times a sec
 ## 11. Running it
 
 1. Plug in the Nano.
-2. In PlatformIO, pick the **`mpu6050_test`** environment and upload.
+2. In PlatformIO, pick the **`mpu6050_Gyro_test`** environment and upload.
 3. Open the Serial Monitor and set it to **115200 baud** (if it's set to anything else you'll just get random symbols).
 4. **Leave the sensor still for the first second** while it calibrates.
 5. Tilt it around and watch the numbers change.

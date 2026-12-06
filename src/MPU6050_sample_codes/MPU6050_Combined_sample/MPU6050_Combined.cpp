@@ -43,10 +43,12 @@ bool Accel_OK = true;
 int failedReads = 0;
 
 
+
 void readAccel();
 void readGyro();
 void calculate_IMU_ERROR();
 void calculateAccel();
+void readIMU();
 
 void setup(){
     // Set up the serial monitor
@@ -113,10 +115,19 @@ void setup(){
     // millis(): returns the number of milliseconds since the Arduino started. Used for the 20 ms print timing.
     lastPrintTime = millis();
 
+}
+
+void loop(){
+
+    readIMU();
+
+
 
 }
 
-void loop(){  
+
+
+void readIMU(){
 
     currentTime = micros();
     if(currentTime - previousTime < SAMPLE_PERIOD_US){
@@ -134,7 +145,7 @@ void loop(){
         gyroX -= gyroErrorX;
         gyroY -= gyroErrorY;
         gyroZ -= gyroErrorZ;
-    }
+    
 
     // Calculate the angles that the accelerometer gives us
     calculateAccel();
@@ -167,6 +178,8 @@ void loop(){
     prevGyroY = gyroY;
     prevGyroZ = gyroZ;
 
+    }
+
 
 
     if(millis() - lastPrintTime >= PRINT_PERIOD_MS){
@@ -184,9 +197,11 @@ void loop(){
          */
 
     }
+
         
 
 }
+
 
 
 void readAccel(){
@@ -256,9 +271,16 @@ void calculate_IMU_ERROR(){
     for(c = 0; c < CALIBRATION_STEPS; c++){
         readAccel();
 
+        if(Accel_OK == false){
+            c--;
+        }
+
+        else{
         accelErrorX += accelX;
         accelErrorY += accelY;
         accelErrorZ += accelZ;
+
+        }
 
         delay(2); // Wait 2ms before taking another sample (same as dt)
 
@@ -267,10 +289,17 @@ void calculate_IMU_ERROR(){
     // Callibrate the gyroscope
         for(c = 0; c < CALIBRATION_STEPS; c++){
         readGyro();
+        if(Gyro_OK == false){
+            c--;
+        }
+
+        else{
 
         gyroErrorX += gyroX;
         gyroErrorY += gyroY;
         gyroErrorZ += gyroZ;
+
+        }
 
         delay(2); // Wait 2ms before taking another sample (same as dt)
         
@@ -321,3 +350,4 @@ void calculateAccel(){
     accelAngleY = -atan2(accelX, sqrt(square(accelZ) + square(accelY))) * 180 / PI;
 
 }
+

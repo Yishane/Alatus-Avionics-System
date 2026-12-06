@@ -1,4 +1,4 @@
-``` cpp 
+```cpp
 
 void calculateAccel(){
 
