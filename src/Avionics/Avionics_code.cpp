@@ -178,7 +178,7 @@ void setup(){
 void loop(){  
 
     readIMU();
-    
+
         
 
 }
@@ -252,23 +252,31 @@ void calculate_IMU_ERROR(){
     for(c = 0; c < CALIBRATION_STEPS; c++){
         readAccel();
 
+        if(Accel_OK == false){}
+
+        else{
         accelErrorX += accelX;
         accelErrorY += accelY;
         accelErrorZ += accelZ;
 
         delay(2); // Wait 2ms before taking another sample (same as dt)
+        }
 
     }
 
     // Callibrate the gyroscope
         for(c = 0; c < CALIBRATION_STEPS; c++){
         readGyro();
+        if(Gyro_OK == false){}
+
+        else{
 
         gyroErrorX += gyroX;
         gyroErrorY += gyroY;
         gyroErrorZ += gyroZ;
 
         delay(2); // Wait 2ms before taking another sample (same as dt)
+        }
         
     }
 
@@ -337,7 +345,7 @@ void readIMU(){
         gyroX -= gyroErrorX;
         gyroY -= gyroErrorY;
         gyroZ -= gyroErrorZ;
-    }
+    
 
     // Calculate the angles that the accelerometer gives us
     calculateAccel();
@@ -369,6 +377,8 @@ void readIMU(){
     prevGyroX = gyroX;
     prevGyroY = gyroY;
     prevGyroZ = gyroZ;
+
+    }
 
 
 
