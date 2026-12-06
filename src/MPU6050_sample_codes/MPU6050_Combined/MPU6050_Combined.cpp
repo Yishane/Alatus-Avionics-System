@@ -70,14 +70,18 @@ void setup(){
 
     // readGyro(): reads the latest X, Y, Z angular rates from the MPU-6050 and stores them in
     // gyroX, gyroY, gyroZ in degrees/second. Defined below loop().
-    // Seed the trapezoidal rule with a first bias-corrected sample so the first step is not a jump from 0
+    // Seed the trapezoidal rule with a first bias-corrected sample so the first step is not a jump from 0.
+    // prevGyroX/Y/Z hold omega_0, the initial angular RATE (deg/s).
+    // The initial ANGLE, theta_0, is set below in roll, pitch, and yaw.
     readGyro();
-    prevGyroX = gyroX - gyroErrorX;  // To not have to make another set of variables, temporarily store them into these variables.
+    prevGyroX = gyroX - gyroErrorX;  
     prevGyroY = gyroY - gyroErrorY;
     prevGyroZ = gyroZ - gyroErrorZ;
 
     // Initiallize roll, pitch, and yaw. Set roll and pitch to the calculated accelerometer angles so we
     // can account for the error.
+    // These starting values are the theta_0 values in the trapezoidal rule:
+    // theta_n = theta_0 + sum of (omega_prev + omega_now) * dt/2
     calculateAccel();
     roll = accelAngleX;
     pitch = accelAngleY;
@@ -127,10 +131,6 @@ void loop(){
     prevGyroX = gyroX;
     prevGyroY = gyroY;
     prevGyroZ = gyroZ;
-
-
-
-   
 
 
     if(millis() - lastPrintTime >= PRINT_PERIOD_MS){
