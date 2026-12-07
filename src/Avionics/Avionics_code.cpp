@@ -16,7 +16,7 @@ const int CALIBRATION_STEPS = 200;            // Amount of calibration steps
 const float ACCELEROMETER_SENSITIVITY = 4096; // LSB per g (section 4.17 on the datasheet under Accelerometer measurements)
 const float GYRO_SENSITIVITY = 16.4;          // LSB per degree/second at +/- 2000 degrees/second (datasheet register 27)
 const unsigned long RADIO_TIMEOUT = 500000;   // If we don't receive input from the radio for 0.5 s, we turn off the throttle
-
+const float base_angle = 90;                  // Add this to every response to get a proper servo angle
 
 // SAMPLE_PERIOD_US is the amount of time (in us) between each sample, initially set it to
 // 1000, but then update it depending on what dt prints when you run it.
@@ -75,7 +75,6 @@ namespace PID_roll{
 
 float error;                // this is the error term
 float prevError;            // the previous error value
-const float base_angle = 90; // Add this to every response to get a proper servo angle
 
 float prop_gain;            // The proportional gain
 float int_gain;             // Gain from the integral term
@@ -95,7 +94,6 @@ namespace PID_pitch{
 
 float error;                // this is the error term
 float prevError;            // the previous error value
-const float base_angle = 90; // Add this to every response to get a proper servo angle
 
 float prop_gain;            // The proportional gain
 float int_gain;             // Gain from the integral term
@@ -109,6 +107,15 @@ const float Kp = 0.5;
 const float Ki = 0.1;
 const float Kd = 0.5;
 
+}
+
+// Yaw Damper Kd Value
+
+namespace Yaw_damper{
+
+const float Kd = 0.5;
+
+float response;     // This is the Yaw dampers response to movement about the z axis
 }
 
 
@@ -304,7 +311,7 @@ void loop(){
             // We use constrain here and choose values so that the integral 
             // term does not go higher than 15 degrees and not lower than -10 degrees.
             // this ensures that we don't have any servo values that are insane.
-            int_gain += Ki * (prevError + error) * dt;   
+            int_gain += Ki * (error) * dt;   // Apply the Riemann sum, we could alternatively use the Trapezoidal rule.
             int_gain = constrain(int_gain,-10,15);
             deriv_gain = (0.80 * (prevDeriv_gain) + 0.20 * (Kd * (error - prevError) / dt));
 
@@ -333,7 +340,7 @@ void loop(){
             // We use constrain here and choose values so that the integral 
             // term does not go higher than 8 degrees and not lower than -6 degrees.
             // this ensures that we don't have any servo values that are insane.
-            int_gain += Ki * (prevError + error) * dt;   
+            int_gain += Ki * (error) * dt;   // Apply the Riemann Summ
             int_gain = constrain(int_gain, -6, 8);
             deriv_gain = (0.80 * (prevDeriv_gain) + 0.20 * (Kd * (error - prevError) / dt));
 
@@ -351,6 +358,19 @@ void loop(){
 
 
     }
+
+    {
+        using namespace Yaw_damper;
+
+            response = - (Kd * yaw);
+
+            rudder.write(base_angle + response);
+
+    }
+
+    throttle.write(pkt.throttle);
+
+    
 
     
         
