@@ -56,8 +56,8 @@ int failedReads = 0;
 // cpp Packet packet_name;
 // Alternatively, you could do struct{variables}pkt;
 struct Packet{
-int16_t roll_angle = 90;
-int16_t pitch_angle = 90;
+int16_t roll_angle = 0;
+int16_t pitch_angle = 0;
 int16_t throttle = 0;    
 };
 
@@ -255,7 +255,6 @@ void setup(){
         using namespace PID_pitch;
 
             prevError = pkt.pitch_angle - pitch;
-            prevDeriv_gain = (prevError - prevDeriv_gain) / dt;
             
     }
 
@@ -263,7 +262,6 @@ void setup(){
         using namespace PID_roll;
 
             prevError = pkt.roll_angle - roll;
-            prevDeriv_gain = (prevError - prevDeriv_gain) / dt;
     }
 
 }
@@ -300,15 +298,13 @@ void loop(){
 
             error = pkt.pitch_angle - pitch;
             prop_gain = Kp * error;
-            int_gain = Ki * (prevError + error) * dt;
-            deriv_gain = Kd * (0.80 * (prevDeriv_gain) + 0.20 * (error - prevError) / dt);
+            int_gain += Ki * (prevError + error) * dt;
+            deriv_gain = (0.80 * (prevDeriv_gain) + 0.20 * (Kd * (error - prevError) / dt));
 
             response = prop_gain + int_gain + deriv_gain;
 
             prevError = error;
             prevDeriv_gain = deriv_gain;
-            
-            readIMU();
 
             updated_angle = pitch;
 
@@ -325,14 +321,13 @@ void loop(){
             error = pkt.roll_angle - roll;
             prop_gain = Kp * error;
             int_gain += Ki * (prevError + error) * dt;
-            deriv_gain = Kd * (0.80 * (prevDeriv_gain) + 0.20 * (error - prevError) / dt);
+            deriv_gain = (0.80 * (prevDeriv_gain) + 0.20 * (Kd * (error - prevError) / dt));
 
             response = prop_gain + int_gain + deriv_gain;
 
             prevError = error;
             prevDeriv_gain = deriv_gain;
             
-            readIMU();
 
             updated_angle = roll;
 
