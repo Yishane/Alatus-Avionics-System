@@ -37,7 +37,7 @@ float accelErrorX, accelErrorY, accelErrorZ; // Error variable s for acceleromet
 
 float dt; // Time between samples (seconds)
 unsigned long currentTime, previousTime, radioTime; // Timestamps in microseconds
-unsigned long lastPrintTime; // Timestamp of last Serial print in milliseconds
+unsigned long lastPrintTime, lastPacketTime; // Timestamp of last Serial print in milliseconds
 int c = 0; // Sample counter for calculate_IMU_error()
 
 // Set up a fail safe, if we've failed to read the MPU a certain amount of times, we turn off the plane
@@ -219,6 +219,7 @@ void setup(){
     right_aileron.attach(right_aileron_pin);
     elevator.attach(elevator_pin);
     rudder.attach(rudder_pin);
+    throttle.attach(throttle_pin);
 
 
     // Set all the Servos to 90 degrees, they need to be at 90 degrees when we install
@@ -279,6 +280,11 @@ void loop(){
     dt = (currentTime - previousTime) / 1000000.0; //time between samples, dt.
     previousTime = currentTime;
 
+    // readIMU takes the gyroscope and accelerometer values from the MPU and converts them into angles
+    // this tells us the attitude of the plane at any given moment
+    readIMU();
+    readRadio();
+
    
 
     /* Below, we will be using PID concepts as well as its equation to calculate and update the servo angles
@@ -291,10 +297,6 @@ void loop(){
     {
         using namespace PID_pitch;
 
-            // readIMU takes the gyroscope and accelerometer values from the MPU and converts them into angles
-            // this tells us the attitude of the plane at any given moment
-            readIMU();
-            readRadio();
 
             error = pkt.pitch_angle - pitch;
             prop_gain = Kp * error;
@@ -318,12 +320,11 @@ void loop(){
 
             // readIMU takes the gyroscope and accelerometer values from the MPU and converts them into angles
             // this tells us the attitude of the plane at any given moment
-            readIMU();
-            readRadio();
+
 
             error = pkt.roll_angle - roll;
             prop_gain = Kp * error;
-            int_gain = Ki * (prevError + error) * dt;
+            int_gain += Ki * (prevError + error) * dt;
             deriv_gain = Kd * (0.80 * (prevDeriv_gain) + 0.20 * (error - prevError) / dt);
 
             response = prop_gain + int_gain + deriv_gain;
@@ -496,7 +497,7 @@ void readRadio(){
 
     radioTime = micros();
     
-    if(radioTime >= RADIO_TIMEOUT && !radio.available()){
+    if(radioTime - lastPacketTime >= RADIO_TIMEOUT && !radio.available()){
 
         throttle.write(0);              // Putting 0 here for now since I don't know the specs yet, will need to update
 
@@ -505,6 +506,8 @@ void readRadio(){
     else if(radio.available()){
 
         radio.read(&pkt, sizeof(pkt));
+
+        lastPacketTime = radioTime;
 
     }
 
