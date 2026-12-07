@@ -16,6 +16,7 @@ const int CALIBRATION_STEPS = 200;            // Amount of calibration steps
 const float ACCELEROMETER_SENSITIVITY = 4096; // LSB per g (section 4.17 on the datasheet under Accelerometer measurements)
 const float GYRO_SENSITIVITY = 16.4;          // LSB per degree/second at +/- 2000 degrees/second (datasheet register 27)
 const unsigned long RADIO_TIMEOUT = 500000;   // If we don't receive input from the radio for 0.5 s, we turn off the throttle
+const int MAX_FAILED_READS = 20;              // If we fail to read the IMU 20 times, we turn the throttle off for safety
 const float base_angle = 90;                  // Add this to every response to get a proper servo angle
 
 // SAMPLE_PERIOD_US is the amount of time (in us) between each sample, initially set it to
@@ -152,6 +153,7 @@ void calculate_IMU_ERROR();
 void calculateAccel();
 void readIMU();
 void readRadio();
+void throttle_control();
 
 
 
@@ -292,7 +294,17 @@ void loop(){
     readIMU();
     readRadio();
 
-   
+
+    /* Here, we will take the throttle values we get from the controller and apply it to our ESC,
+     * we will also add a fail safe, so if we don't receive a signal from the transmitter for longer than 0.5s,
+     * the throttle turns off, we also turn the throttle off if we have more than 20 failed IMU readings
+     */
+    throttle_control();
+
+
+
+
+
 
     /* Below, we will be using PID concepts as well as its equation to calculate and update the servo angles
      * to move towards the target attitude. We will be using 2 PID loops, one for roll, and another for pitch.
@@ -363,12 +375,10 @@ void loop(){
         using namespace Yaw_damper;
 
             response = - (Kd * yaw);
-
+            response = constrain(response, -20, 20);
             rudder.write(base_angle + response);
 
     }
-
-    throttle.write(pkt.throttle);
 
     
 
@@ -527,22 +537,40 @@ void calculateAccel(){
 }
 
 void readRadio(){
-
-    radioTime = micros();
     
-    if(radioTime - lastPacketTime >= RADIO_TIMEOUT && !radio.available()){
-
-        throttle.write(0);              // Putting 0 here for now since I don't know the specs yet, will need to update
-
-    }
-
-    else if(radio.available()){
+    if(radio.available()){
 
         radio.read(&pkt, sizeof(pkt));
 
         lastPacketTime = radioTime;
 
     }
+
+
+}
+
+void throttle_control(){
+
+    readRadio();
+    radioTime = micros();
+
+    if(failedReads >= MAX_FAILED_READS){
+
+        throttle.write(0);
+
+    }
+
+    else if(radioTime - lastPacketTime >= RADIO_TIMEOUT && !radio.available()){
+
+        throttle.write(0);              // Putting 0 here for now since I don't know the specs yet, will need to update
+
+    }
+
+    else{
+
+        throttle.write(pkt.throttle);
+    }
+
 
 
 }
