@@ -15,7 +15,7 @@ const int MPU = 0x68;                         // The address for the MPU
 const int CALIBRATION_STEPS = 200;            // Amount of calibration steps
 const float ACCELEROMETER_SENSITIVITY = 4096; // LSB per g (section 4.17 on the datasheet under Accelerometer measurements)
 const float GYRO_SENSITIVITY = 16.4;          // LSB per degree/second at +/- 2000 degrees/second (datasheet register 27)
-const int RADIO_TIMEOUT = 500000;               // If we don't receive input from the radio for 0.5 s, we turn off the throttle
+const unsigned long RADIO_TIMEOUT = 500000;   // If we don't receive input from the radio for 0.5 s, we turn off the throttle
 
 
 // SAMPLE_PERIOD_US is the amount of time (in us) between each sample, initially set it to
@@ -304,13 +304,15 @@ void loop(){
             // We use constrain here and choose values so that the integral 
             // term does not go higher than 15 degrees and not lower than -10 degrees.
             // this ensures that we don't have any servo values that are insane.
-            int_gain += constrain(Ki * (prevError + error) * dt, -10, 15);   
+            int_gain += Ki * (prevError + error) * dt;   
+            int_gain = constrain(int_gain,-10,15);
             deriv_gain = (0.80 * (prevDeriv_gain) + 0.20 * (Kd * (error - prevError) / dt));
 
-            response = prevServo_angle - prop_gain + int_gain + deriv_gain;
+            response = prevServo_angle + (prop_gain + int_gain + deriv_gain);
+            response = constrain(response, -27, 17);
 
             elevator.write(response);
-                        
+
             prevError = error;
             prevDeriv_gain = deriv_gain;
             prevServo_angle = response;
@@ -332,13 +334,15 @@ void loop(){
             // We use constrain here and choose values so that the integral 
             // term does not go higher than 8 degrees and not lower than -6 degrees.
             // this ensures that we don't have any servo values that are insane.
-            int_gain += constrain(Ki * (prevError + error) * dt, -6, 8);   
+            int_gain += Ki * (prevError + error) * dt;   
+            int_gain = constrain(int_gain, -6, 8);
             deriv_gain = (0.80 * (prevDeriv_gain) + 0.20 * (Kd * (error - prevError) / dt));
 
-            response = prevServo_angle -  + int_gain + deriv_gain;
+            response = prevServo_angle + (prop_gain + int_gain + deriv_gain);   // add the PID terms to the previous servo angle as the response
+            response = constrain(response, -14, 20);
 
             left_aileron.write(response);
-            right_aileron.write(-response);
+            right_aileron.write(180 - response);
 
             prevError = error;
             prevDeriv_gain = deriv_gain;
