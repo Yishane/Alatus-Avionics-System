@@ -15,7 +15,7 @@ const int MPU = 0x68;                         // The address for the MPU
 const int CALIBRATION_STEPS = 200;            // Amount of calibration steps
 const float ACCELEROMETER_SENSITIVITY = 4096; // LSB per g (section 4.17 on the datasheet under Accelerometer measurements)
 const float GYRO_SENSITIVITY = 16.4;          // LSB per degree/second at +/- 2000 degrees/second (datasheet register 27)
-const int RADIO_TIMEOUT = 1000;               // If we don't receive input from the radio for 1 ms, we turn the throttle to zero
+const int RADIO_TIMEOUT = 500000;               // If we don't receive input from the radio for 0.5 s, we turn off the throttle
 
 
 // SAMPLE_PERIOD_US is the amount of time (in us) between each sample, initially set it to
@@ -75,11 +75,12 @@ namespace PID_roll{
 
 float error;                // this is the error term
 float prevError;            // the previous error value
+float prevServo_angle = 90; // the previous servo angle, initially set it to 90 degrees
 
 float prop_gain;            // The proportional gain
 float int_gain;             // Gain from the integral term
 float deriv_gain;           // Gain from the derivative term
-float prevDeriv_gain = 0;  // The previous derivative gain, we need this in order to apply the low pass filter
+float prevDeriv_gain = 0;   // The previous derivative gain, we need this in order to apply the low pass filter
 
 float response;             // this is the PID's response to the error
 float updated_angle;        // This is the updated roll angle after the roll response
@@ -94,6 +95,7 @@ namespace PID_pitch{
 
 float error;                // this is the error term
 float prevError;            // the previous error value
+float prevServo_angle = 90; // the previous servo angle, set it initially to 90 degrees
 
 float prop_gain;            // The proportional gain
 float int_gain;             // Gain from the integral term
@@ -298,13 +300,20 @@ void loop(){
 
             error = pkt.pitch_angle - pitch;
             prop_gain = Kp * error;
-            int_gain += Ki * (prevError + error) * dt;
+
+            // We use constrain here and choose values so that the integral 
+            // term does not go higher than 15 degrees and not lower than -10 degrees.
+            // this ensures that we don't have any servo values that are insane.
+            int_gain += constrain(Ki * (prevError + error) * dt, -10, 15);   
             deriv_gain = (0.80 * (prevDeriv_gain) + 0.20 * (Kd * (error - prevError) / dt));
 
-            response = prop_gain + int_gain + deriv_gain;
+            response = prevServo_angle - prop_gain + int_gain + deriv_gain;
 
+            elevator.write(response);
+                        
             prevError = error;
             prevDeriv_gain = deriv_gain;
+            prevServo_angle = response;
 
             updated_angle = pitch;
 
@@ -320,10 +329,16 @@ void loop(){
 
             error = pkt.roll_angle - roll;
             prop_gain = Kp * error;
-            int_gain += Ki * (prevError + error) * dt;
+            // We use constrain here and choose values so that the integral 
+            // term does not go higher than 8 degrees and not lower than -6 degrees.
+            // this ensures that we don't have any servo values that are insane.
+            int_gain += constrain(Ki * (prevError + error) * dt, -6, 8);   
             deriv_gain = (0.80 * (prevDeriv_gain) + 0.20 * (Kd * (error - prevError) / dt));
 
-            response = prop_gain + int_gain + deriv_gain;
+            response = prevServo_angle -  + int_gain + deriv_gain;
+
+            left_aileron.write(response);
+            right_aileron.write(-response);
 
             prevError = error;
             prevDeriv_gain = deriv_gain;
