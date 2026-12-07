@@ -75,7 +75,7 @@ namespace PID_roll{
 
 float error;                // this is the error term
 float prevError;            // the previous error value
-float prevServo_angle = 90; // the previous servo angle, initially set it to 90 degrees
+const float base_angle = 90; // Add this to every response to get a proper servo angle
 
 float prop_gain;            // The proportional gain
 float int_gain;             // Gain from the integral term
@@ -95,7 +95,7 @@ namespace PID_pitch{
 
 float error;                // this is the error term
 float prevError;            // the previous error value
-float prevServo_angle = 90; // the previous servo angle, set it initially to 90 degrees
+const float base_angle = 90; // Add this to every response to get a proper servo angle
 
 float prop_gain;            // The proportional gain
 float int_gain;             // Gain from the integral term
@@ -308,14 +308,13 @@ void loop(){
             int_gain = constrain(int_gain,-10,15);
             deriv_gain = (0.80 * (prevDeriv_gain) + 0.20 * (Kd * (error - prevError) / dt));
 
-            response = prevServo_angle + (prop_gain + int_gain + deriv_gain);
-            response = constrain(response, -27, 17);
+            response = base_angle + (prop_gain + int_gain + deriv_gain);
+            response = constrain(response, base_angle - 27, base_angle + 17);
 
             elevator.write(response);
 
             prevError = error;
             prevDeriv_gain = deriv_gain;
-            prevServo_angle = response;
 
             updated_angle = pitch;
 
@@ -338,8 +337,8 @@ void loop(){
             int_gain = constrain(int_gain, -6, 8);
             deriv_gain = (0.80 * (prevDeriv_gain) + 0.20 * (Kd * (error - prevError) / dt));
 
-            response = prevServo_angle + (prop_gain + int_gain + deriv_gain);   // add the PID terms to the previous servo angle as the response
-            response = constrain(response, -14, 20);
+            response = base_angle + (prop_gain + int_gain + deriv_gain);   // add the PID terms to the previous servo angle as the response
+            response = constrain(response, base_angle - 14, base_angle + 20);
 
             left_aileron.write(response);
             right_aileron.write(180 - response);
