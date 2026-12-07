@@ -1,13 +1,13 @@
 ```cpp
 
+// Reads the accelerometer, removes the error, then calculates the roll and pitch angles from gravity
 void calculateAccel(){
-
-    readAccel();
-    if(Accel_OK == false){}
+    readAccel();                                // Take a reading
+    if(Accel_OK == false){}                     // If it failed, do nothing and keep the old values
     else{
-        accelX -= accelErrorX;
-        accelY -= accelErrorY;
-        accelZ -= accelErrorZ;
+        accelX -= accelErrorX;                  // Take the error out of X
+        accelY -= accelErrorY;                  // Same for Y
+        accelZ -= accelErrorZ;                  // Same for Z
     }
 
 
@@ -30,9 +30,9 @@ void calculateAccel(){
      * Neither sensor is wrong. For X the finger curl lifts Y, for Y the finger curl drops X, and the
      * complementary filter needs both sensors to agree on which way is positive.
      */
-    accelAngleX = atan2(accelY,accelZ) * 180 / PI;
-    accelAngleY = -atan2(accelX, sqrt(square(accelZ) + square(accelY))) * 180 / PI;
-
+    // atan2(y, x): the angle in radians, we multiply by 180/PI to get degrees
+    accelAngleX = atan2(accelY,accelZ) * 180 / PI;  // Roll, from how gravity splits between Y and Z
+    accelAngleY = -atan2(accelX, sqrt(square(accelZ) + square(accelY))) * 180 / PI;  // Pitch, from how much gravity lands on X
 }
 
 ```

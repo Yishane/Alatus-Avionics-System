@@ -310,7 +310,7 @@ This is the opposite of the gyro's problem:
 | **Gyro** | Smooth and accurate | Drifts away |
 | **Accelerometer** | Noisy, thrown off by movement | Stays correct, no drift |
 
-So the plan is to combine them. The gyro handles the quick changes, and the accelerometer slowly pulls the angle back to the truth so the gyro can't drift away. That's called a **complementary filter**, and it's the next step after this test.
+So the plan is to combine them. The gyro handles the quick changes, and the accelerometer slowly pulls the angle back to the truth so the gyro can't drift away. That's called a **complementary filter**, and it's the next step after this test: [../MPU6050_Combined_Sample/documentation.md](../MPU6050_Combined_Sample/documentation.md).
 
 ---
 

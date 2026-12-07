@@ -31,7 +31,7 @@ void calculate_IMU_error();
 void setup(){
 
     Serial.begin(115200); // Start the Serial Monitor
-    
+
 
     // Wire.begin(): starts the I2C bus with the Arduino as the master. On the Nano this uses A4 (SDA) and A5 (SCL).
     Wire.begin();
@@ -46,7 +46,7 @@ void setup(){
     Wire.write(0x00); //Set the MPU to wake. using the 8MHz internal oscillator (the clock)
     // Wire.endTransmission(stop): sends the queued bytes. true = send a STOP and release the bus,
     // false = keep the bus open so a read can follow straight away (a "repeated start").
-    Wire.endTransmission(true); 
+    Wire.endTransmission(true);
 
     //Initialize the Accelerometer
     Wire.beginTransmission(MPU); //Start communication with the MPU
@@ -71,7 +71,6 @@ void setup(){
 
 void loop(){
 
-
     // Wait until 1ms has passed since the previous read, "return;" simply exits void loop and starts a new void loop.
     currentTime = micros();
     if(currentTime - previousTime < SAMPLE_PERIOD_US){
@@ -87,9 +86,9 @@ void loop(){
     accelZ -= accelErrorZ;
 
     // Use simple trigonometry to calculate the pitch and rolling angles, atan2 just makes it so that we don't
-    // have anything that would be undefined. You can find the full explanation of this calculation in the 
+    // have anything that would be undefined. You can find the full explanation of this calculation in the
     // documentation.
-    accelAngleX = atan2(accelY,accelZ) * 180 / PI; 
+    accelAngleX = atan2(accelY,accelZ) * 180 / PI;
     accelAngleY = atan2(accelX, sqrt(square(accelZ) + square(accelY))) * 180 / PI;
 
     if(millis() - lastPrintTime >= PRINT_PERIOD_MS){
@@ -105,48 +104,43 @@ void loop(){
 }
 
 void readAccelerometer(){
-Wire.beginTransmission(MPU);
-Wire.write(0x3B); // First Accelerometer Register
-Wire.endTransmission(false); //Basically says that we want to continue doing stuff with this register
+    Wire.beginTransmission(MPU);
+    Wire.write(0x3B); // First Accelerometer Register
+    Wire.endTransmission(false); //Basically says that we want to continue doing stuff with this register
 
+    Wire.requestFrom(MPU, 6, true); // Read the next 6 bytes from the MPU starting from 0x3B
 
-Wire.requestFrom(MPU, 6, true); // Read the next 6 bytes from the MPU starting from 0x3B
+    //Read the raw values of X, Y, and Z from the accelerometer, given to us in units of LSB
+    int16_t Accel_raw_X = Wire.read() << 8 | Wire.read();
+    int16_t Accel_raw_Y = Wire.read() << 8 | Wire.read();
+    int16_t Accel_raw_Z = Wire.read() << 8 | Wire.read();
 
-//Read the raw values of X, Y, and Z from the accelerometer, given to us in units of LSB 
-int16_t Accel_raw_X = Wire.read() << 8 | Wire.read();
-int16_t Accel_raw_Y = Wire.read() << 8 | Wire.read();
-int16_t Accel_raw_Z = Wire.read() << 8 | Wire.read();
-
-//Divide by the LSB for our configuration (4096 for +/- 8g)
-accelX = Accel_raw_X / ACCELEROMETER_SENSITIVITY; 
-accelY = Accel_raw_Y / ACCELEROMETER_SENSITIVITY;
-accelZ = Accel_raw_Z / ACCELEROMETER_SENSITIVITY;
-
+    //Divide by the LSB for our configuration (4096 for +/- 8g)
+    accelX = Accel_raw_X / ACCELEROMETER_SENSITIVITY;
+    accelY = Accel_raw_Y / ACCELEROMETER_SENSITIVITY;
+    accelZ = Accel_raw_Z / ACCELEROMETER_SENSITIVITY;
 }
 
 // Take the average of 200 samples to get the error
 void calculate_IMU_error(){
+    //Set the errors to 0
+    accelErrorX = 0;
+    accelErrorY = 0;
+    accelErrorZ = 0;
 
-//Set the errors to 0
-accelErrorX = 0;
-accelErrorY = 0;
-accelErrorZ = 0;
+    //Read 200 samples, sum the samples.
+    for(c = 0; c < calibration_steps; c++){
+        readAccelerometer();
 
+        accelErrorX += accelX;
+        accelErrorY += accelY;
+        accelErrorZ += accelZ;
 
-//Read 200 samples, sum the samples.
-for(c = 0; c < calibration_steps; c++){
-    readAccelerometer();
+        delay(1);
+    }
 
-    accelErrorX += accelX;
-    accelErrorY += accelY;
-    accelErrorZ += accelZ;
-
-    delay(1);
-}
-
-// Divide by the number of steps to get the average
-accelErrorX /= calibration_steps;
-accelErrorY /= calibration_steps;
-accelErrorZ = (accelErrorZ/calibration_steps - 1.0);
-
+    // Divide by the number of steps to get the average
+    accelErrorX /= calibration_steps;
+    accelErrorY /= calibration_steps;
+    accelErrorZ = (accelErrorZ/calibration_steps - 1.0);
 }

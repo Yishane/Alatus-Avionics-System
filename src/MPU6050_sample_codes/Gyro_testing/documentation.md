@@ -5,9 +5,9 @@ This program reads the gyroscope on an MPU-6050, figures out how far the sensor 
 The output looks like this:
 
 ```
-Roll: 0.02  Pitch: -0.01  Yaw: 0.00
-Roll: 4.87  Pitch: -0.15  Yaw: 0.03
-Roll: 12.41  Pitch: -0.30  Yaw: 0.10
+Roll: 0.02   |Pitch: -0.01   |Yaw: 0.00
+Roll: 4.87   |Pitch: -0.15   |Yaw: 0.03
+Roll: 12.41   |Pitch: -0.30   |Yaw: 0.10
 ```
 
 All angles are in degrees.
@@ -124,7 +124,7 @@ It's also the *correct* way to do it. If we read each register one at a time, th
 
 ### Gluing the two bytes back together
 
-The Gyro gives us a 16-byte number, but in 2 separate 8-bit bytes, so we have to recombine them to get the actual raw gyro data.
+The Gyro gives us a 16-bit number, but in 2 separate 8-bit bytes, so we have to recombine them to get the actual raw gyro data.
 
 Example:
 
@@ -136,7 +136,7 @@ High_byte = 00010111
 
 Low_byte = 01110000
 
-We would have to combine the high and low bye in order to get our actual raw gyro data, which we can do:
+We would have to combine the high and low byte in order to get our actual raw gyro data, which we can do:
 
 ```cpp
 int16_t rawX = (Wire.read() << 8) | Wire.read();
@@ -224,7 +224,7 @@ A trapezoid hugs the real curve way better than a rectangle does, especially whe
 In the code:
 
 ```cpp
-angleX += (prevGyroX + gyroX) * 0.5 * elapsedTime;
+angleX += (prevGyroX + gyroX) * 0.5 * dt;
 ```
 
 ### Example
@@ -247,13 +247,13 @@ After each step, the current rate gets saved as `prevGyroX` so it can be the "pr
 
 ### Why `micros()` instead of `millis()`
 
-`elapsedTime` is the time between readings, and it goes straight into the angle math. If it's off, every single angle is off.
+`dt` is the time between readings, and it goes straight into the angle math. If it's off, every single angle is off.
 
 `millis()` only counts whole milliseconds, which is way too rough when each step is only 1 ms. `micros()` counts in microseconds (millionths of a second), so we get a much more accurate time. We also **measure** the real time between readings instead of just assuming it's exactly 1 ms, since the loop is never perfectly on time.
 
 ### Why only print every 20 ms
 
-Sending text to the computer is slow. At 115200 baud, one line like `Roll: 12.41  Pitch: -0.30  Yaw: 0.10` takes about 3 ms to send, which is longer than our whole 1 ms loop. If we printed every loop, we'd fall behind.
+Sending text to the computer is slow. At 115200 baud, one line like `Roll: 12.41   |Pitch: -0.30   |Yaw: 0.10` takes about 3 ms to send, which is longer than our whole 1 ms loop. If we printed every loop, we'd fall behind.
 
 So the math still runs every 1 ms, but we only print every 20 ms (50 times a second). That's still way faster than anyone can read.
 
@@ -275,7 +275,7 @@ If you leave the sensor still for a while, you'll notice the angles slowly creep
 
 It happens because even after calibration, there's a tiny bit of error left over, and since we add up every reading forever, that tiny error keeps piling up. A gyro alone can't fix this, because it has no idea which way is actually "down".
 
-That's where the accelerometer comes in later. It can sense gravity, so it can correct roll and pitch over time. (Yaw needs something else, like a compass, since gravity doesn't change when you turn left or right.) For this test though, some drift is normal and expected.
+That's where the accelerometer comes in later. It can sense gravity, so it can correct roll and pitch over time. (Yaw needs something else, like a compass, since gravity doesn't change when you turn left or right.) For this test though, some drift is normal and expected. The combined version is in [../MPU6050_Combined_Sample/documentation.md](../MPU6050_Combined_Sample/documentation.md).
 
 ---
 
@@ -313,7 +313,7 @@ A useful one for debugging: if the sensor isn't responding, `Wire.endTransmissio
 | `prevGyroX/Y/Z` | | Spin rate from the last reading (for the trapezoid) |
 | `gyroErrorX/Y/Z` | | Calibration error, subtracted from every reading |
 | `angleX/Y/Z` | | Roll, pitch, yaw in degrees |
-| `elapsedTime` | | Real time between readings, in seconds |
+| `dt` | | Real time between readings, in seconds |
 
 | Function | What it does |
 |---|---|
