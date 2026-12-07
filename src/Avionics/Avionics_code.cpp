@@ -11,10 +11,11 @@
  */
 
 
-const int MPU = 0x68; // The address for the MPU
-const int CALIBRATION_STEPS = 200;
-const float ACCELEROMETER_SENSITIVITY = 4096; //LSB per g (section 4.17 on the datasheet under Accelerometer measurements)
-const float GYRO_SENSITIVITY = 16.4; // LSB per degree/second at +/- 2000 degrees/second (datasheet register 27)
+const int MPU = 0x68;                         // The address for the MPU
+const int CALIBRATION_STEPS = 200;            // Amount of calibration steps
+const float ACCELEROMETER_SENSITIVITY = 4096; // LSB per g (section 4.17 on the datasheet under Accelerometer measurements)
+const float GYRO_SENSITIVITY = 16.4;          // LSB per degree/second at +/- 2000 degrees/second (datasheet register 27)
+const int RADIO_TIMEOUT = 1000;               // If we don't receive input from the radio for 1 ms, we turn the throttle to zero
 
 
 // SAMPLE_PERIOD_US is the amount of time (in us) between each sample, initially set it to
@@ -35,7 +36,7 @@ float accelAngleX, accelAngleY; //Accelerometer roll and pitch angles, respectiv
 float accelErrorX, accelErrorY, accelErrorZ; // Error variable s for accelerometer data (used to calibrate the sensor).
 
 float dt; // Time between samples (seconds)
-unsigned long currentTime, previousTime; // Timestamps in microseconds
+unsigned long currentTime, previousTime, radioTime; // Timestamps in microseconds
 unsigned long lastPrintTime; // Timestamp of last Serial print in milliseconds
 int c = 0; // Sample counter for calculate_IMU_error()
 
@@ -44,12 +45,10 @@ bool Gyro_OK = true;
 bool Accel_OK = true;
 int failedReads = 0;
 
-// nRF variables
 
-const int rudder_pin = 3;
-const int left_aileron_pin = 4;
-const int right_aileron_pin = 5;
-const int elevator_pin = 6;
+
+
+// nRF variables
 
 // Values received from the nRF packages
 // a struct is a box that holds several variables under one name
@@ -66,20 +65,51 @@ int16_t throttle = 0;
 Packet pkt;
 
 
-//PID Variables
-//PID constants, these will need to be updated later on as we do testing.
-const float Kp_roll = 0.5;
-const float Ki_roll = 0.1;
-const float Kd_roll = 0.5;
+//PID
 
-const float Kp_pitch = 0.5;
-const float Ki_pitch = 0.1;
-const float Kd_pitch = 0.5;
+// PID Variables for roll
+// Here, we set up a namespace, which basically a space where variables live, 
+// variables outside of this namespace with the same variable name as the variables
+// inside of this namespace will not be called on when we call on this namespace.
+namespace PID_roll{
 
-//PID Variables
-float roll_et;              // et = error term
-float roll_reqAttitude;     // reqAttitude = requested Attitude
-float roll_response;        // this is the PID's response to the error
+float error;                // this is the error term
+float prevError;            // the previous error value
+
+float prop_gain;            // The proportional gain
+float int_gain;             // Gain from the integral term
+float deriv_gain;           // Gain from the derivative term
+float prevDeriv_gain = 0;  // The previous derivative gain, we need this in order to apply the low pass filter
+
+float response;             // this is the PID's response to the error
+float updated_angle;        // This is the updated roll angle after the roll response
+
+const float Kp = 0.5;
+const float Ki = 0.1;
+const float Kd = 0.5;
+}
+
+//PID Variables for pitch
+namespace PID_pitch{
+
+float error;                // this is the error term
+float prevError;            // the previous error value
+
+float prop_gain;            // The proportional gain
+float int_gain;             // Gain from the integral term
+float deriv_gain;           // Gain from the derivative term
+float prevDeriv_gain = 0;   // The previous derivative gain
+
+float response;             // this is the PID's response to the error
+float updated_angle;        // This is the updated roll angle after the roll response
+
+const float Kp = 0.5;
+const float Ki = 0.1;
+const float Kd = 0.5;
+
+}
+
+
 
 
 
@@ -91,12 +121,19 @@ const byte address[6] = "00001"; // Here we use 6 bytes, but we are only sending
 
                                  
 
-//Setting up servo names
+//Setting up servo names and pins
+
+const int rudder_pin = 3;
+const int left_aileron_pin = 4;
+const int right_aileron_pin = 5;
+const int elevator_pin = 6;
+const int throttle_pin = 7;
 
 Servo left_aileron;  
 Servo right_aileron;
 Servo elevator;
 Servo rudder;
+Servo throttle;
 
 
 
@@ -106,6 +143,8 @@ void calculate_IMU_ERROR();
 void calculateAccel();
 void readIMU();
 void readRadio();
+
+
 
 void setup(){
     // Set up the serial monitor
@@ -208,9 +247,29 @@ void setup(){
     radio.startListening(); // Sets the radio to Receiver mode
 
 
+    readRadio();
+
+    // enclosing using curly brackets allows us to switch from namespace to namespace
+    {
+        using namespace PID_pitch;
+
+            prevError = pkt.pitch_angle - pitch;
+            prevDeriv_gain = (prevError - prevDeriv_gain) / dt;
+            
+    }
+
+    {   
+        using namespace PID_roll;
+
+            prevError = pkt.roll_angle - roll;
+            prevDeriv_gain = (prevError - prevDeriv_gain) / dt;
+    }
+
 }
 
 void loop(){  
+
+
 
     currentTime = micros();
     if(currentTime - previousTime < SAMPLE_PERIOD_US){
@@ -220,8 +279,66 @@ void loop(){
     dt = (currentTime - previousTime) / 1000000.0; //time between samples, dt.
     previousTime = currentTime;
 
+   
 
-    readIMU();
+    /* Below, we will be using PID concepts as well as its equation to calculate and update the servo angles
+     * to move towards the target attitude. We will be using 2 PID loops, one for roll, and another for pitch.
+     */
+
+    
+    // PID loop for Pitch
+    // using namespace PID_pitch; 
+    {
+        using namespace PID_pitch;
+
+            // readIMU takes the gyroscope and accelerometer values from the MPU and converts them into angles
+            // this tells us the attitude of the plane at any given moment
+            readIMU();
+            readRadio();
+
+            error = pkt.pitch_angle - pitch;
+            prop_gain = Kp * error;
+            int_gain = Ki * (prevError + error) * dt;
+            deriv_gain = Kd * (0.80 * (prevDeriv_gain) + 0.20 * (error - prevError) / dt);
+
+            response = prop_gain + int_gain + deriv_gain;
+
+            prevError = error;
+            prevDeriv_gain = deriv_gain;
+            
+            readIMU();
+
+            updated_angle = pitch;
+
+
+    }
+
+    {
+        using namespace PID_roll;
+
+            // readIMU takes the gyroscope and accelerometer values from the MPU and converts them into angles
+            // this tells us the attitude of the plane at any given moment
+            readIMU();
+            readRadio();
+
+            error = pkt.roll_angle - roll;
+            prop_gain = Kp * error;
+            int_gain = Ki * (prevError + error) * dt;
+            deriv_gain = Kd * (0.80 * (prevDeriv_gain) + 0.20 * (error - prevError) / dt);
+
+            response = prop_gain + int_gain + deriv_gain;
+
+            prevError = error;
+            prevDeriv_gain = deriv_gain;
+            
+            readIMU();
+
+            updated_angle = roll;
+
+
+    }
+
+    
         
 
 }
@@ -377,7 +494,15 @@ void calculateAccel(){
 
 void readRadio(){
 
-    if(radio.available()){
+    radioTime = micros();
+    
+    if(radioTime >= RADIO_TIMEOUT && !radio.available()){
+
+        throttle.write(0);              // Putting 0 here for now since I don't know the specs yet, will need to update
+
+    }
+
+    else if(radio.available()){
 
         radio.read(&pkt, sizeof(pkt));
 
