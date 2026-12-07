@@ -412,6 +412,7 @@ void readAccel(){
     accelZ = accel_rawZ / ACCELEROMETER_SENSITIVITY;
 
     Accel_OK = true;
+    failedReads = 0;
     }
 
 
@@ -439,6 +440,7 @@ void readGyro(){
     gyroZ = gyro_rawZ / GYRO_SENSITIVITY;
 
     Gyro_OK = true;
+    failedReads = 0;
     }
 
 }
@@ -537,6 +539,8 @@ void calculateAccel(){
 }
 
 void readRadio(){
+
+    radioTime = micros();
     
     if(radio.available()){
 
@@ -552,8 +556,7 @@ void readRadio(){
 void throttle_control(){
 
     readRadio();
-    radioTime = micros();
-
+    
     if(failedReads >= MAX_FAILED_READS){
 
         throttle.write(0);
