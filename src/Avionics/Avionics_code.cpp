@@ -48,6 +48,14 @@ int failedReads = 0;                            // How many reads have failed in
 
 // nRF variables
 
+
+RF24 radio(9, 10); // Pins 9 and 10, connected to CE and CSN, respectively
+const byte address[6] = "00001"; // Here we use 6 bytes, but we are only sending the first 5 bytes
+                                 // When we use "00001", a string in C always has a hidden end marker (a null byte)
+                                 // Alternatively, we could write:    const byte address[5] = {0,0,0,0,1};
+
+
+
 // Values received from the nRF packages
 // a struct is a box that holds several variables under one name
 // Syntax: struct Packet{ variables}; then to name your packet, you do:
@@ -111,14 +119,6 @@ namespace Yaw_damper{
 
     float response;     // This is the Yaw dampers response to movement about the z axis
 }
-
-
-RF24 radio(9, 10); // Pins 9 and 10, connected to CE and CSN, respectively
-const byte address[6] = "00001"; // Here we use 6 bytes, but we are only sending the first 5 bytes
-                                 // When we use "00001", a string in C always has a hidden end marker (a null byte)
-                                 // Alternatively, we could write:    const byte address[5] = {0,0,0,0,1};
-
-
 //Setting up servo names and pins
 
 const int rudder_pin = 3;                       // The pin the rudder servo is plugged into
@@ -510,7 +510,7 @@ void readRadio(){
 
     // radio.available(): true if a packet is waiting to be read
     if(radio.available()){
-        // radio.read(where, size): copies the packet into pkt, sizeof(pkt) is its size in bytes
+    // radio.read(where, size): copies the packet into pkt, sizeof(pkt) is its size in bytes
         radio.read(&pkt, sizeof(pkt));          // The & means "put it here, in pkt"
 
         lastPacketTime = radioTime;             // Remember when we last heard from the controller
@@ -519,18 +519,21 @@ void readRadio(){
 
 // Sends the throttle to the ESC, unless one of the fail safes kicks in
 void throttle_control(){
-    readRadio();                                // Check for a new message first
 
     if(failedReads >= MAX_FAILED_READS){        // Too many failed sensor reads
-        throttle.write(0);                      // Motor off
+        throttle.writeMicroseconds(1000);       // This turns the motor off, for we use write microseconds here because
+                                                // it is "finer", meaning we have more controll over the throttle
+                                                // it starts at 1000 us instead of 0 because the esc needs to be able to 
+                                                // tell the difference between 0 throttle and no signal at all.
     }
 
-    else if(radioTime - lastPacketTime >= RADIO_TIMEOUT && !radio.available()){  // Or we haven't heard from the controller in 0.5 s
-        throttle.write(0);              // Putting 0 here for now since I don't know the specs yet, will need to update
+     // Or we haven't heard from the controller in 0.5 s
+    else if(radioTime - lastPacketTime >= RADIO_TIMEOUT && !radio.available()){  
+        throttle.writeMicroseconds(1000);       // The maximum
     }
 
     else{                                       // Everything is fine
-        throttle.write(pkt.throttle);           // Give the motor what the pilot asked for
+        throttle.writeMicroseconds(pkt.throttle);           // Give the motor what the pilot asked for
     }
 }
 
