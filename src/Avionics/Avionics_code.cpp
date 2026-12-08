@@ -521,8 +521,9 @@ void throttle_control(){
                                                 // tell the difference between 0 throttle and no signal at all.
     }
 
-    // If we haven't heard from the radio for 0.5s, then we turn off the throttle
-    if(radioTime - lastPacketTime >= RADIO_TIMEOUT && !radio.available()){  
+    // If we pass the first failsafe criteria then we check if we haven't heard from
+    // the radio for 0.5s, if we haven't, then we turn off the throttle
+    else if(radioTime - lastPacketTime >= RADIO_TIMEOUT && !radio.available()){  
         throttle.writeMicroseconds(1000);     
     }
 
