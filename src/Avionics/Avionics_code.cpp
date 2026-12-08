@@ -507,6 +507,12 @@ void readRadio(){
     // radio.read(where, size): copies the packet into pkt, sizeof(pkt) is its size in bytes
         radio.read(&pkt, sizeof(pkt));          // The & means "put it here, in pkt"
 
+        // Constrain these as a safety measure, someone might have a remote with the same address and it could bad packets
+        // to our plane.
+        pkt.target_pitch = constrain(pkt.target_pitch, -90, 90);
+        pkt.target_roll = constrain(pkt.target_roll, -90, 90);
+        pkt.target_throttle = constrain(pkt.target_throttle, 1000, 2000);
+
         lastPacketTime = radioTime;             // Remember when we last heard from the controller
     }
 }
@@ -527,8 +533,9 @@ void throttle_control(){
         throttle.writeMicroseconds(1000);     
     }
 
-    else{                                                   
-        throttle.writeMicroseconds(pkt.target_throttle);           // Set the remote to what we received from the remote asked for
+    else{                                 
+                        
+        throttle.writeMicroseconds(pkt.target_throttle);                  // Set the remote to what we received from the remote asked for
     }
 }
 
