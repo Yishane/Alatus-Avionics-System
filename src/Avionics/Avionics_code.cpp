@@ -62,9 +62,9 @@ const byte address[6] = "00001"; // Here we use 6 bytes, but we are only sending
 // cpp Packet packet_name;
 // Alternatively, you could do struct{variables}pkt;
 struct Packet{                                  // Everything the controller sends us in one go
-    int16_t roll_angle = 0;                     // The roll angle the pilot wants (int16_t is a whole number)
-    int16_t pitch_angle = 0;                    // The pitch angle the pilot wants
-    int16_t throttle = 0;                       // How much motor power the pilot wants
+    int16_t target_roll = 0;                     // The roll angle the pilot wants (int16_t is a whole number)
+    int16_t target_pitch = 0;                    // The pitch angle the pilot wants
+    int16_t target_throttle = 0;                       // How much motor power the pilot wants
 };
 
 // name the packet pkt
@@ -87,7 +87,6 @@ namespace PID_roll{
     float prevDeriv_gain = 0;   // The previous derivative gain, we need this in order to apply the low pass filter
 
     float response;             // this is the PID's response to the error
-    float updated_angle;        // This is the updated roll angle after the roll response
 
     const float Kp = 0.5;                       // How hard we react to the error right now
     const float Ki = 0.1;                       // How hard we react to error that's been building up over time
@@ -105,7 +104,6 @@ namespace PID_pitch{
     float prevDeriv_gain = 0;   // The previous derivative gain
 
     float response;             // this is the PID's response to the error
-    float updated_angle;        // This is the updated roll angle after the roll response
 
     const float Kp = 0.5;                       // How hard we react to the error right now
     const float Ki = 0.1;                       // How hard we react to error that's been building up over time
@@ -258,13 +256,13 @@ void setup(){                                   // setup() runs once when the Ar
     {
         using namespace PID_pitch;              // Use the pitch variables inside these brackets
 
-        prevError = pkt.pitch_angle - pitch;    // Error = where we want to be - where we are
+        prevError = pkt.target_pitch - pitch;    // Error = where we want to be - where we are
     }
 
     {
         using namespace PID_roll;               // Now use the roll variables
 
-        prevError = pkt.roll_angle - roll;      // Same thing for roll
+        prevError = pkt.target_roll - roll;      // Same thing for roll
     }
 }
 
@@ -301,7 +299,7 @@ void loop(){                                    // loop() runs over and over for
         using namespace PID_pitch;              // Use the pitch variables
 
 
-        error = pkt.pitch_angle - pitch;        // Error = the pitch we want - the pitch we have
+        error = pkt.target_pitch - pitch;        // Error = the pitch we want - the pitch we have
         prop_gain = Kp * error;                 // P: bigger error means bigger correction
 
         // constrain(value, low, high): keeps value between low and high
@@ -313,14 +311,12 @@ void loop(){                                    // loop() runs over and over for
         deriv_gain = (0.80 * (prevDeriv_gain) + 0.20 * (Kd * (error - prevError) / dt));  // D: slows the correction down, 80% old value + 20% new so it isn't jumpy
 
         response = base_angle + (prop_gain + int_gain + deriv_gain);  // Add P, I, and D on top of center (90)
-        response = constrain(response, base_angle - 27, base_angle + 17);  // Don't let the elevator move further than this
+        response = constrain(response, base_angle - 27, base_angle + 17);  // Don't let the elevator move further than -27 and 17, these values are arbitrary
 
         elevator.write(response);               // Move the elevator
 
         prevError = error;                      // Save the error for next time
         prevDeriv_gain = deriv_gain;            // Save the D term for next time
-
-        updated_angle = pitch;                  // Save the current pitch (nothing uses this yet)
     }
 
     // PID loop for Roll, the ailerons move opposite to each other (180 - response)
@@ -331,26 +327,24 @@ void loop(){                                    // loop() runs over and over for
         // this tells us the attitude of the plane at any given moment
 
 
-        error = pkt.roll_angle - roll;          // Error = the roll we want - the roll we have
-        prop_gain = Kp * error;                 // P: bigger error means bigger correction
+        error = pkt.target_roll - roll;          // Error = the roll we want - the roll we have
+        prop_gain = Kp * error;                  // P: bigger error means bigger correction
         // We use constrain here and choose values so that the integral
         // term does not go higher than 8 degrees and not lower than -6 degrees.
         // this ensures that we don't have any servo values that are insane.
+        // note that these max/min values are arbitrary and you just need to pick realistic values
         int_gain += Ki * (error) * dt;   // Apply the Riemann Summ
         int_gain = constrain(int_gain, -6, 8);  // Cap it between -6 and 8
         deriv_gain = (0.80 * (prevDeriv_gain) + 0.20 * (Kd * (error - prevError) / dt));  // D: same as pitch
 
         response = base_angle + (prop_gain + int_gain + deriv_gain);   // add the PID terms to the previous servo angle as the response
-        response = constrain(response, base_angle - 14, base_angle + 20);  // Don't let the ailerons move further than this
+        response = constrain(response, base_angle - 14, base_angle + 20);  // Don't let the ailerons rotate past -14 and 20
 
         left_aileron.write(response);           // Move the left aileron
         right_aileron.write(180 - response);    // The right one goes the opposite way
 
         prevError = error;                      // Save the error for next time
         prevDeriv_gain = deriv_gain;            // Save the D term for next time
-
-
-        updated_angle = roll;                   // Save the current roll (nothing uses this yet)
     }
 
     // Yaw damper, pushes the rudder against the yaw so the nose doesn't keep wandering
@@ -533,7 +527,7 @@ void throttle_control(){
     }
 
     else{                                                   
-        throttle.writeMicroseconds(pkt.throttle);           // Set the remote to what we received from the remote asked for
+        throttle.writeMicroseconds(pkt.target_throttle);           // Set the remote to what we received from the remote asked for
     }
 }
 
