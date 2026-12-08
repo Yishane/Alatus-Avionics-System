@@ -520,20 +520,20 @@ void readRadio(){
 // Sends the throttle to the ESC, unless one of the fail safes kicks in
 void throttle_control(){
 
-    if(failedReads >= MAX_FAILED_READS){        // Too many failed sensor reads
+    if(failedReads >= MAX_FAILED_READS){        // Too many failed sensor reads in a row
         throttle.writeMicroseconds(1000);       // This turns the motor off, for we use write microseconds here because
                                                 // it is "finer", meaning we have more controll over the throttle
                                                 // it starts at 1000 us instead of 0 because the esc needs to be able to 
                                                 // tell the difference between 0 throttle and no signal at all.
     }
 
-     // Or we haven't heard from the controller in 0.5 s
-    else if(radioTime - lastPacketTime >= RADIO_TIMEOUT && !radio.available()){  
-        throttle.writeMicroseconds(1000);       // The maximum
+    // If we haven't heard from the radio for 0.5s, then we turn off the throttle
+    if(radioTime - lastPacketTime >= RADIO_TIMEOUT && !radio.available()){  
+        throttle.writeMicroseconds(1000);     
     }
 
-    else{                                       // Everything is fine
-        throttle.writeMicroseconds(pkt.throttle);           // Give the motor what the pilot asked for
+    else{                                                   
+        throttle.writeMicroseconds(pkt.throttle);           // Set the remote to what we received from the remote asked for
     }
 }
 

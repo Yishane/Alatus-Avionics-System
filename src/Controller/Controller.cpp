@@ -29,6 +29,13 @@ bool is_autofly = false;
 RF24 radio(9, 10);
 const byte address[6] = "00001";     // Set up the address for the nRF, this address needs to match the address on the plane
 
+
+/* This is the packet that we will send to the plane, these values will continuously get updated as
+ * the joystick and potentiometer move, they will stay the same if autofly is on. Basically when we use struct
+ * we are storing the values of these variables in this EXACT order, so we need to have the exact same order 
+ * of variables on the avionics side.
+ */
+
 struct Packet{
 
     int16_t roll_angle = 0;
