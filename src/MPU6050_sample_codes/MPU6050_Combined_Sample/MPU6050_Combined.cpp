@@ -4,8 +4,8 @@
 
 /* For this program, we'll be taking combining the gyroscope code as well as the accelerometer
  * code. The gyroscope is fairly accurate, but in the long run, it will drift. So we will apply
- * a complementary filter. We will trust the gyro 96% and the accelerometer 4%. Basically, the
- * accelerometer is there to keep the gyro in check.
+ * a complementary filter. We will use the equation (0.5/(0.5-dt) to calculate how much we trust the 
+ * Gyroscope
  */
 
 
@@ -113,7 +113,7 @@ void setup(){                                   // setup() runs once when the Ar
     yaw = 0;                                    // We call whatever direction we're facing now 0
 
     // micros(): returns the number of microseconds since the Arduino started (resolution of 4 us on the Nano).
-    // Used for the 1 ms sample timing because millis() is too coarse to measure dt accurately.
+    // Used for the 2 ms sample timing because millis() is too coarse to measure dt accurately.
     previousTime = micros();                    // Remember when we started timing
 
     // millis(): returns the number of milliseconds since the Arduino started. Used for the 20 ms print timing.

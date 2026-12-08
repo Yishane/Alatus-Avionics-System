@@ -58,7 +58,7 @@ void loop(){
 
             if(radio.write(&servo_angle2, sizeof(servo_angle2)) == false){
                 Serial.print(servo_angle2);
-                Serial.println (" (no ack");
+                Serial.println (" (no ack)");
             }
 
             else{

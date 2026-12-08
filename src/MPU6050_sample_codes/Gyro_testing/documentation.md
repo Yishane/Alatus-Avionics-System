@@ -128,7 +128,7 @@ The Gyro gives us a 16-bit number, but in 2 separate 8-bit bytes, so we have to 
 
 Example:
 
-raw = 12, 000 LSB 
+raw = 6,000 LSB 
 
 binary = 00010111 01110000
 

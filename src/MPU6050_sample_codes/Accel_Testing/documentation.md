@@ -314,7 +314,40 @@ So the plan is to combine them. The gyro handles the quick changes, and the acce
 
 ---
 
-## 13. Quick reference
+## 13. Function cheat sheet
+
+### Wire.h functions
+
+Every I2C function you'd normally use with the MPU-6050, in the order you'd use them. All of them come from `#include <Wire.h>` and get called on the `Wire` object.
+
+| Function | What it does | Parameters | Returns | Used here? |
+|---|---|---|---|---|
+| `Wire.begin()` | Starts the I2C bus with the Arduino in charge. Call it once in `setup()`. | None | Nothing | Yes |
+| `Wire.setClock(frequency)` | Sets how fast the I2C bus runs. | `frequency`: in Hz. 100000 is the default, 400000 is "fast mode" | Nothing | No |
+| `Wire.beginTransmission(address)` | Starts a message to one device. Nothing gets sent yet. | `address`: the MPU-6050 is `0x68` | Nothing | Yes |
+| `Wire.write(value)` | Adds a byte to the message. The first byte is the register, the next is the value for it. | `value`: one byte | How many bytes got queued | Yes |
+| `Wire.endTransmission(stop)` | Actually sends the message. | `stop`: `true` lets go of the bus, `false` keeps it so we can read right after | A status number, 0 = it worked | Yes |
+| `Wire.requestFrom(address, quantity, stop)` | Asks the device to send bytes back. | `address`, `quantity` (we ask for 6), `stop` | How many bytes actually came back | Yes |
+| `Wire.available()` | Checks how many bytes are waiting to be read. | None | Number of bytes waiting | No |
+| `Wire.read()` | Takes the next byte that came back. | None | The byte, or -1 if there's nothing left | Yes |
+
+### Everything else
+
+| Function | What it does | Parameters | Returns |
+|---|---|---|---|
+| `Serial.begin(baud)` | Starts the connection to the computer. | `baud`: speed, we use 115200 | Nothing |
+| `Serial.print(thing)` | Sends text or a number to the Serial Monitor. | `thing`: what to print | How many bytes were sent |
+| `Serial.println(thing)` | Same, then starts a new line. | `thing`: what to print | How many bytes were sent |
+| `micros()` | Time since the Arduino started, in microseconds. | None | A number |
+| `millis()` | Time since the Arduino started, in milliseconds. | None | A number |
+| `delay(ms)` | Pauses the program. | `ms`: how long, in milliseconds | Nothing |
+| `atan2(y, x)` | The angle whose tangent is y / x, and it knows which quadrant you're in. | `y`, `x`: the two sides of the triangle | Angle in radians |
+| `sqrt(x)` | Square root. | `x`: a number | Square root of `x` |
+| `square(x)` | Multiplies a number by itself. | `x`: a number | x² |
+
+---
+
+## 14. Quick reference
 
 | Name in code | Value | What it means |
 |---|---|---|

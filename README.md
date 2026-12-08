@@ -1,4 +1,4 @@
-# Alatus-Avionics-System
+# Alatus-Flight-System
 Avionics System For Alatus-X1
 
 An Arduino Nano flight controller for the Alatus-X1 plane. It reads an MPU-6050 (gyro + accelerometer) to find the plane's roll, pitch and yaw, and receives control commands over an nRF24L01 radio to move four servos (rudder, left aileron, right aileron, elevator) and run the throttle.
