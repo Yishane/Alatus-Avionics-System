@@ -351,7 +351,7 @@ void loop(){                                    // loop() runs over and over for
     {
         using namespace Yaw_damper;             // Use the yaw damper variables
 
-        response = - (Kd * yaw);                // The minus sign means we push the opposite way
+        response = - (Kd * gyroZ);                // The minus sign means we push the opposite way
         response = constrain(response, -20, 20);  // At most 20 degrees either way
         rudder.write(base_angle + response);    // Move the rudder, starting from center
     }
